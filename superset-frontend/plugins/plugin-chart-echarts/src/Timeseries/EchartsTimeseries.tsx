@@ -66,7 +66,11 @@ import { getTemporalXAxisDrillByFilter } from '../utils/xAxisDrillByFilter';
 import { useLegendEventHandlers } from '../utils/legendEventHandlers';
 import { ExtraControls } from '../components/ExtraControls';
 import TimeseriesLegend from './TimeseriesLegend';
-import { TIMESERIES_CONSTANTS, X_AXIS_CROSS_FILTER_SOURCE } from '../constants';
+import {
+  DEFAULT_HIGHLIGHT_FORM_DATA,
+  TIMESERIES_CONSTANTS,
+  X_AXIS_CROSS_FILTER_SOURCE,
+} from '../constants';
 import { useSeriesHighlight } from '../hooks/useSeriesHighlight';
 
 const TIMER_DURATION = 300;
@@ -170,8 +174,27 @@ export default function EchartsTimeseries({
     },
     [],
   );
+  const showHighlightLegend = formData.showHighlightLegend ?? true;
+  const deselectedSeries = useMemo<string[]>(
+    () =>
+      Array.isArray(formData.highlightDeselectedSeries)
+        ? formData.highlightDeselectedSeries.filter(
+            (name: unknown): name is string => typeof name === 'string',
+          )
+        : [],
+    [formData.highlightDeselectedSeries],
+  );
+  const deselectedOpacity =
+    typeof formData.highlightOpacity === 'number'
+      ? formData.highlightOpacity
+      : DEFAULT_HIGHLIGHT_FORM_DATA.highlightOpacity;
+
+  const showHighlight =
+    showHighlightLegend ||
+    (deselectedSeries.length > 0 && deselectedOpacity !== 1);
+
   const {
-    highlightMode,
+    highlightMode: rawHighlightMode,
     highlightedSeriesNames,
     otherSeriesOpacity,
     selectHighlightedSeries,
@@ -182,6 +205,15 @@ export default function EchartsTimeseries({
     echartRef,
     dispatchLegendAction,
   });
+
+  useEffect(() => {
+    if (!showHighlight && rawHighlightMode) {
+      toggleHighlightMode();
+    }
+  }, [showHighlight, rawHighlightMode, toggleHighlightMode]);
+
+  const highlightMode = showHighlight && rawHighlightMode;
+
   // eslint-disable-next-line no-param-reassign
   refs.echartRef = echartRef;
   const clickTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -918,21 +950,40 @@ export default function EchartsTimeseries({
       chartBodyHeight,
       formData.zoomable,
     );
-    if (
-      !highlightMode ||
-      highlightedSeriesNames.length === 0 ||
-      !Array.isArray(options.series)
-    ) {
+    if (!Array.isArray(options.series)) {
       return options;
     }
-    return {
-      ...options,
-      series: applyHighlightOpacity(
-        options.series,
-        highlightedSeriesNames,
-        otherSeriesOpacity,
-      ),
-    };
+
+    if (highlightMode && highlightedSeriesNames.length > 0) {
+      return {
+        ...options,
+        series: applyHighlightOpacity(
+          options.series,
+          highlightedSeriesNames,
+          otherSeriesOpacity,
+        ),
+      };
+    }
+
+    if (deselectedSeries.length > 0 && deselectedOpacity !== 1) {
+      const deselected = new Set(deselectedSeries);
+      const keptSeriesNames = options.series
+        .map(s => (s as { name?: unknown })?.name)
+        .filter(
+          (name): name is string =>
+            typeof name === 'string' && !deselected.has(name),
+        );
+      return {
+        ...options,
+        series: applyHighlightOpacity(
+          options.series,
+          keptSeriesNames,
+          deselectedOpacity,
+        ),
+      };
+    }
+
+    return options;
   }, [
     chartBodyHeight,
     echartOptions,
@@ -940,6 +991,8 @@ export default function EchartsTimeseries({
     highlightMode,
     highlightedSeriesNames,
     otherSeriesOpacity,
+    deselectedSeries,
+    deselectedOpacity,
   ]);
   const renderEchart = ({
     chartHeight,
@@ -1009,7 +1062,8 @@ export default function EchartsTimeseries({
               onOtherSeriesOpacityChange={setOtherSeriesOpacity}
               otherSeriesOpacity={otherSeriesOpacity}
               overlay
-              showHighlight
+              showHighlight={showHighlight}
+              showOpacityControl={showHighlightLegend}
               showSelectors={formData.showSelectorLegend !== false}
             />
           </ScrollLegendControlsOverlay>
