@@ -103,6 +103,9 @@ const highlightOpacityControl: ControlSetItem = {
     step: 0.1,
     default: highlightOpacity,
     description: t('Opacity of deselected series.'),
+    visibility: ({ controls }: ControlPanelsContainerProps) =>
+      Array.isArray(controls?.highlight_deselected_series?.value) &&
+      controls.highlight_deselected_series.value.length > 0,
   },
 };
 

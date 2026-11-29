@@ -76,6 +76,7 @@ export type ChartLegendControlsProps = {
   otherSeriesOpacity?: number;
   overlay?: boolean;
   showHighlight?: boolean;
+  showOpacityControl?: boolean;
   showSelectors: boolean;
 };
 
@@ -88,10 +89,10 @@ export default function ChartLegendControls({
   otherSeriesOpacity = 0.2,
   overlay,
   showHighlight = false,
+  showOpacityControl = false,
   showSelectors,
 }: ChartLegendControlsProps) {
-  const canShowHighlight = showHighlight && onHighlightToggle;
-  if (!showSelectors && !canShowHighlight) {
+  if (!showSelectors && !showHighlight) {
     return null;
   }
 
@@ -108,13 +109,13 @@ export default function ChartLegendControls({
             </ControlButton>
           </>
         )}
-        {canShowHighlight && (
+        {showHighlight && (
           <ControlButton type="button" onClick={() => onHighlightToggle?.()}>
             {highlightMode ? t('Highlighting') : t('Highlight')}
           </ControlButton>
         )}
       </ControlsRow>
-      {canShowHighlight && highlightMode && onOtherSeriesOpacityChange && (
+      {showOpacityControl && highlightMode && onOtherSeriesOpacityChange && (
         <OpacityControl>
           {t('Other series opacity')}
           <input

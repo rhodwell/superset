@@ -16,7 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { useMemo, useRef, useCallback } from 'react';
+import { useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   ContextMenuFilters,
   DataRecordValue,
@@ -48,7 +48,7 @@ import {
 import { useSeriesHighlight } from '../hooks/useSeriesHighlight';
 import ChartLegendControls from '../components/ChartLegendControls';
 import { styled } from '@apache-superset/core/theme';
-import { TIMESERIES_CONSTANTS } from '../constants';
+import { DEFAULT_HIGHLIGHT_FORM_DATA, TIMESERIES_CONSTANTS } from '../constants';
 
 const noop = () => {};
 
@@ -117,6 +117,26 @@ export default function EchartsBubble(props: BubbleChartTransformedProps) {
     onLegendScroll,
   } = props;
   const { entity, series, dateFormat } = formData;
+
+  const showHighlightLegend = Boolean(formData.showHighlightLegend);
+  const deselectedSeries = useMemo<string[]>(
+    () =>
+      Array.isArray(formData.highlightDeselectedSeries)
+        ? formData.highlightDeselectedSeries.filter(
+            (name: unknown): name is string => typeof name === 'string',
+          )
+        : [],
+    [formData.highlightDeselectedSeries],
+  );
+  const deselectedOpacity =
+    typeof formData.highlightOpacity === 'number'
+      ? formData.highlightOpacity
+      : DEFAULT_HIGHLIGHT_FORM_DATA.highlightOpacity;
+
+
+  const showHighlight =
+    showHighlightLegend ||
+    (deselectedSeries.length > 0 && deselectedOpacity !== 1);
 
   const crossFilterHandlers: EventHandlers = useMemo(() => {
     const selectedKeys = getSelectedBubbleKeys(filterState?.selectedValues);
@@ -189,7 +209,7 @@ export default function EchartsBubble(props: BubbleChartTransformedProps) {
   );
 
   const {
-    highlightMode,
+    highlightMode: rawHighlightMode,
     highlightedSeriesNames,
     otherSeriesOpacity,
     setOtherSeriesOpacity,
@@ -197,29 +217,57 @@ export default function EchartsBubble(props: BubbleChartTransformedProps) {
     getLegendSelectChangeHandler,
   } = useSeriesHighlight({ echartRef, dispatchLegendAction });
 
+  useEffect(() => {
+   if (!showHighlight && rawHighlightMode) {
+      toggleHighlightMode();
+    }
+  }, [showHighlight, rawHighlightMode, toggleHighlightMode])
+
+  const highlightMode = showHighlight && rawHighlightMode;
+
   const chartEchartOptions = useMemo(() => {
-    if (
-      !highlightMode ||
-      highlightedSeriesNames.length === 0 ||
-      !Array.isArray(echartOptions.series)
-    ) {
+    if (!Array.isArray(echartOptions.series)) {
       return echartOptions;
     }
 
-    return {
-      ...echartOptions,
-      series: applyHighlightOpacity(
-        echartOptions.series,
-        highlightedSeriesNames,
-        otherSeriesOpacity,
-      ),
-    };
-  }, [
-    echartOptions,
-    highlightMode,
-    highlightedSeriesNames,
-    otherSeriesOpacity,
-  ]);
+    if (highlightMode && highlightedSeriesNames.length > 0) {
+      return {
+        ...echartOptions,
+        series: applyHighlightOpacity(
+          echartOptions.series,
+          highlightedSeriesNames,
+          otherSeriesOpacity,
+        ),
+      };
+    }
+
+    if (deselectedSeries.length > 0 && deselectedOpacity !== 1) {
+      const deselected = new Set(deselectedSeries);
+      const keptSeriesNames = echartOptions.series
+        .map(s => (s as { name?: unknown })?.name)
+        .filter(
+          (name): name is string =>
+            typeof name === 'string' && !deselected.has(name),
+        );
+      return {
+        ...echartOptions,
+        series: applyHighlightOpacity(
+          echartOptions.series,
+          keptSeriesNames,
+          deselectedOpacity,
+        ),
+      };
+    }
+
+    return echartOptions;
+   }, [
+     echartOptions,
+     highlightMode,
+     highlightedSeriesNames,
+     otherSeriesOpacity,
+    deselectedSeries,
+    deselectedOpacity,
+   ]);
 
   const legendEventHandlers = useLegendEventHandlers(
     onLegendStateChanged,
@@ -254,7 +302,8 @@ export default function EchartsBubble(props: BubbleChartTransformedProps) {
       onOtherSeriesOpacityChange={setOtherSeriesOpacity}
       otherSeriesOpacity={otherSeriesOpacity}
       overlay={shouldOverlayLegendControls}
-      showHighlight
+      showHighlight={showHighlight}
+      showOpacityControl={showHighlightLegend}
       showSelectors={formData.showSelectorLegend !== false}
     />
   );
