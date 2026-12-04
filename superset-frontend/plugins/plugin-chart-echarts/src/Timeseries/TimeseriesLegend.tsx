@@ -25,6 +25,8 @@ import TimeseriesLegendIcon, {
 } from './TimeseriesLegendIcon';
 import type { TimeseriesCustomLegend } from './types';
 
+const LEGEND_CONTROLS_OVERLAY_WIDTH = 240;
+
 const LegendViewport = styled.div<{ maxHeight: number; maxWidth?: number }>`
   ${({ maxHeight, maxWidth, theme }) => `
     box-sizing: border-box;
@@ -39,12 +41,23 @@ const LegendViewport = styled.div<{ maxHeight: number; maxWidth?: number }>`
   `}
 `;
 
-const ItemList = styled.ul<{ isVertical?: boolean; underSelectors: boolean }>`
-  ${({ isVertical, theme, underSelectors }) => `
+const ItemList = styled.ul<{ isVertical?: boolean; underSelectors: boolean; controlsInOverlay?: boolean;}>`
+  ${({ isVertical, theme, underSelectors, controlsInOverlay }) => `
     align-items: flex-start;
     display: flex;
     flex-direction: ${isVertical ? 'column' : 'row'};
     flex-wrap: ${isVertical ? 'nowrap' : 'wrap'};
+    flex: ${isVertical ? 'none' : '1 1 0'};
+    min-width: ${isVertical ? 'auto' : '0'};
+    order: ${isVertical ? 1 : 0};
+    ${
+      controlsInOverlay && !isVertical
+        ? `
+          flex: 0 0 calc(100% - ${LEGEND_CONTROLS_OVERLAY_WIDTH}px);
+          max-width: calc(100% - ${LEGEND_CONTROLS_OVERLAY_WIDTH}px);
+        `
+        : ''
+    }
     gap: ${theme.sizeUnit * 2}px;
     list-style: none;
     margin: 0;
@@ -99,6 +112,23 @@ const RowBreak = styled.li`
   height: 0;
 `;
 
+const LegendRow = styled.div<{ isVertical: boolean }>`
+  ${({ isVertical, theme }) => `
+    align-items: ${isVertical ? 'stretch' : 'center'};
+    display: flex;
+    flex-direction: ${isVertical ? 'column' : 'row'};
+    gap: ${theme.sizeUnit * 2}px;
+    width: 100%;
+  `}
+`;
+
+const LegendControlsContainer = styled.div<{ isVertical: boolean }>`
+  ${({ isVertical }) => `
+    flex: 0 0 auto;
+    order: ${isVertical ? 0 : 1};
+  `}
+`;
+
 export type TimeseriesLegendProps = TimeseriesCustomLegend & {
   highlightedSeriesNames: string[];
   highlightMode: boolean;
@@ -112,6 +142,8 @@ export type TimeseriesLegendProps = TimeseriesCustomLegend & {
   otherSeriesOpacity: number;
   onSelectHighlight: (name: string) => void;
   onToggle: (name: string) => void;
+  showOpacityControl?: boolean;
+  controlsInOverlay?: boolean;
 };
 
 function TimeseriesLegend({
@@ -130,6 +162,8 @@ function TimeseriesLegend({
   orientation,
   showHighlight,
   showSelectors,
+  showOpacityControl = false,
+  controlsInOverlay = false,
 }: TimeseriesLegendProps) {
   const isVertical =
     orientation === LegendOrientation.Left ||
@@ -141,71 +175,79 @@ function TimeseriesLegend({
     return null;
   }
 
+  
   return (
     <LegendViewport
       data-test="timeseries-custom-legend"
       maxHeight={maxHeight}
       maxWidth={isVertical ? maxWidth : undefined}
     >
-      <ChartLegendControls
-        highlightMode={highlightMode}
-        onAll={onAll}
-        onHighlightToggle={onHighlightToggle}
-        onInverse={onInverse}
-        onOtherSeriesOpacityChange={onOtherSeriesOpacityChange}
-        otherSeriesOpacity={otherSeriesOpacity}
-        showHighlight={showHighlight}
-        showSelectors={showSelectors}
-      />
-      <ItemList isVertical={isVertical} underSelectors={showSelectors}>
-        {items.map((item, index) =>
-          // ECharts treats these exact values as row-break sentinels, which
-          // only mean anything to the wrapping horizontal layout.
-          item.name === '' || item.name === '\n' ? (
-            isVertical ? null : (
-              <RowBreak key={`row-break-${item.name}-${index}`} />
-            )
-          ) : (
-            <LegendItem key={item.name}>
-              <ItemButton
-                aria-pressed={
-                  highlightMode
-                    ? highlightedSeriesNames.includes(String(item.name))
-                    : item.selected
-                }
-                disabled={!item.interactive}
-                selected={
-                  highlightMode
-                    ? highlightedSeriesNames.includes(String(item.name))
-                    : item.selected
-                }
-                type="button"
-                onClick={() => {
-                  if (item.interactive) {
-                    if (highlightMode) {
-                      onSelectHighlight(item.name);
-                    } else {
-                      onToggle(item.name);
-                    }
-                  }
-                }}
-              >
-                <TimeseriesLegendIcon
-                  color={item.color}
-                  icon={item.icon}
-                  selected={item.selected}
-                />
-                <Label
-                  title={isVertical ? item.name : undefined}
-                  truncate={isVertical}
-                >
-                  {item.name}
-                </Label>
-              </ItemButton>
-            </LegendItem>
-          ),
+      <LegendRow isVertical={isVertical}>
+        {!controlsInOverlay && (
+          <LegendControlsContainer isVertical={isVertical}>
+            <ChartLegendControls
+              highlightMode={highlightMode}
+              onAll={onAll}
+              onHighlightToggle={onHighlightToggle}
+              onInverse={onInverse}
+              onOtherSeriesOpacityChange={onOtherSeriesOpacityChange}
+              otherSeriesOpacity={otherSeriesOpacity}
+              showHighlight={showHighlight}
+              showOpacityControl={showOpacityControl}
+              showSelectors={showSelectors}
+            />
+          </LegendControlsContainer>
         )}
-      </ItemList>
+        <ItemList controlsInOverlay={controlsInOverlay} isVertical={isVertical} underSelectors={isVertical && showSelectors}>
+          {items.map((item, index) =>
+            // ECharts treats these exact values as row-break sentinels, which
+            // only mean anything to the wrapping horizontal layout.
+            item.name === '' || item.name === '\n' ? (
+              isVertical ? null : (
+                <RowBreak key={`row-break-${item.name}-${index}`} />
+              )
+            ) : (
+              <LegendItem key={item.name}>
+                <ItemButton
+                  aria-pressed={
+                    highlightMode
+                      ? highlightedSeriesNames.includes(String(item.name))
+                      : item.selected
+                  }
+                  disabled={!item.interactive}
+                  selected={
+                    highlightMode
+                      ? highlightedSeriesNames.includes(String(item.name))
+                      : item.selected
+                  }
+                  type="button"
+                  onClick={() => {
+                    if (item.interactive) {
+                      if (highlightMode) {
+                        onSelectHighlight(item.name);
+                      } else {
+                        onToggle(item.name);
+                      }
+                    }
+                  }}
+                >
+                  <TimeseriesLegendIcon
+                    color={item.color}
+                    icon={item.icon}
+                    selected={item.selected}
+                  />
+                  <Label
+                    title={isVertical ? item.name : undefined}
+                    truncate={isVertical}
+                  >
+                    {item.name}
+                  </Label>
+                </ItemButton>
+              </LegendItem>
+            ),
+          )}
+        </ItemList>
+      </LegendRow>
     </LegendViewport>
   );
 }

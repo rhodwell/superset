@@ -25,14 +25,13 @@ import {
   getTimeFormatter,
   QueryFormColumn,
   QueryObjectFilterClause,
+  WithLegend,
 } from '@superset-ui/core';
 import { BubbleChartTransformedProps } from './types';
 import Echart from '../components/Echart';
 import {
   EventHandlers,
   EchartsHandler,
-  LegendOrientation,
-  LegendType,
 } from '../types';
 import { useLegendEventHandlers } from '../utils/legendEventHandlers';
 import { applyHighlightOpacity, formatSeriesName } from '../utils/series';
@@ -46,9 +45,11 @@ import {
   toJsonSafeFilterValue,
 } from './crossFilter';
 import { useSeriesHighlight } from '../hooks/useSeriesHighlight';
+import { DEFAULT_HIGHLIGHT_FORM_DATA } from '../constants';
+import TimeseriesLegend from '../Timeseries/TimeseriesLegend';
 import ChartLegendControls from '../components/ChartLegendControls';
 import { styled } from '@apache-superset/core/theme';
-import { DEFAULT_HIGHLIGHT_FORM_DATA, TIMESERIES_CONSTANTS } from '../constants';
+import { LegendOrientation } from '../types';
 
 const noop = () => {};
 
@@ -108,6 +109,7 @@ export default function EchartsBubble(props: BubbleChartTransformedProps) {
     echartOptions,
     refs,
     formData,
+    customLegend,
     emitCrossFilters,
     filterState,
     setDataMask = noop,
@@ -212,6 +214,7 @@ export default function EchartsBubble(props: BubbleChartTransformedProps) {
     highlightMode: rawHighlightMode,
     highlightedSeriesNames,
     otherSeriesOpacity,
+    selectHighlightedSeries,
     setOtherSeriesOpacity,
     toggleHighlightMode,
     getLegendSelectChangeHandler,
@@ -287,31 +290,10 @@ export default function EchartsBubble(props: BubbleChartTransformedProps) {
     },
   };
 
-  const shouldOverlayLegendControls =
-    height > TIMESERIES_CONSTANTS.compactChartHeight &&
-    formData.showLegend &&
-    formData.legendType === LegendType.Scroll &&
-    formData.legendOrientation === LegendOrientation.Top;
-
-  const chartLegendControls = (
-    <ChartLegendControls
-      highlightMode={highlightMode}
-      onAll={() => dispatchLegendAction({ type: 'legendAllSelect' })}
-      onHighlightToggle={toggleHighlightMode}
-      onInverse={() => dispatchLegendAction({ type: 'legendInverseSelect' })}
-      onOtherSeriesOpacityChange={setOtherSeriesOpacity}
-      otherSeriesOpacity={otherSeriesOpacity}
-      overlay={shouldOverlayLegendControls}
-      showHighlight={showHighlight}
-      showOpacityControl={showHighlightLegend}
-      showSelectors={formData.showSelectorLegend !== false}
-    />
-  );
-
-  const chart = (
+    const renderChart = (chartHeight: number, chartWidth: number) => (
     <Echart
-      height={height}
-      width={width}
+      height={chartHeight}
+      width={chartWidth}
       echartOptions={chartEchartOptions}
       eventHandlers={eventHandlers}
       ref={echartRef}
@@ -320,17 +302,61 @@ export default function EchartsBubble(props: BubbleChartTransformedProps) {
     />
   );
 
-  return shouldOverlayLegendControls ? (
+  if (!customLegend) {
+    return renderChart(height, width);
+  }
+  const controlsInOverlay = customLegend.orientation === LegendOrientation.Top;
+  const chartWithLegend = (
+    <WithLegend
+      height={height}
+      position={customLegend.orientation}
+      width={width}
+      renderLegend={() => (
+        <TimeseriesLegend
+          {...customLegend}
+          controlsInOverlay={controlsInOverlay}
+          highlightedSeriesNames={highlightedSeriesNames}
+          highlightMode={highlightMode}
+          maxHeight={Math.min(160, Math.floor(height * 0.3))}
+          onAll={() => dispatchLegendAction({ type: 'legendAllSelect' })}
+          onHighlightToggle={toggleHighlightMode}
+          onInverse={() => dispatchLegendAction({ type: 'legendInverseSelect' })}
+          onOtherSeriesOpacityChange={setOtherSeriesOpacity}
+          onSelectHighlight={selectHighlightedSeries}
+          otherSeriesOpacity={otherSeriesOpacity}
+          onToggle={name =>
+            dispatchLegendAction({ name, type: 'legendToggleSelect' })
+          }
+          showHighlight={showHighlight}
+          showOpacityControl={showHighlightLegend}
+        />
+      )}
+      renderChart={({ height: chartHeight, width: chartWidth }) =>
+        renderChart(chartHeight, chartWidth)
+      }
+    />
+  );
+  if (!controlsInOverlay) {
+    return chartWithLegend;
+  }
+
+  return (
     <div style={{ position: 'relative', height, width }}>
+      {chartWithLegend}
       <BubbleLegendControlsOverlay>
-        {chartLegendControls}
+        <ChartLegendControls
+          highlightMode={highlightMode}
+          onAll={() => dispatchLegendAction({ type: 'legendAllSelect' })}
+          onHighlightToggle={toggleHighlightMode}
+          onInverse={() => dispatchLegendAction({ type: 'legendInverseSelect' })}
+          onOtherSeriesOpacityChange={setOtherSeriesOpacity}
+          otherSeriesOpacity={otherSeriesOpacity}
+          overlay
+          showHighlight={showHighlight}
+          showOpacityControl={showHighlightLegend}
+          showSelectors={formData.showSelectorLegend !== false}
+        />
       </BubbleLegendControlsOverlay>
-      {chart}
     </div>
-  ) : (
-    <>
-      {chartLegendControls}
-      {chart}
-    </>
   );
 }

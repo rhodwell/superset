@@ -27,6 +27,9 @@ import {
   BaseTransformedProps,
 } from '../types';
 
+import type { TimeseriesCustomLegend } from '../Timeseries/types';
+
+
 export type EchartsBubbleFormData = QueryFormData &
   HighlightFormData &
   LegendFormData & {
@@ -53,4 +56,6 @@ export interface EchartsBubbleChartProps extends ChartProps<EchartsBubbleFormDat
 }
 
 export type BubbleChartTransformedProps =
-  BaseTransformedProps<EchartsBubbleFormData>;
+  BaseTransformedProps<EchartsBubbleFormData> & {
+    customLegend?: TimeseriesCustomLegend;
+  };

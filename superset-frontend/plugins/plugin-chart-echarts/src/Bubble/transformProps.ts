@@ -233,7 +233,7 @@ export default function transformProps(chartProps: EchartsBubbleChartProps) {
   const [yAxisMin, yAxisMax] = (yAxisBounds || []).map(parseAxisBound);
 
   const padding = getPadding(
-    showLegend,
+    false,
     legendOrientation,
     true,
     false,
@@ -243,7 +243,26 @@ export default function transformProps(chartProps: EchartsBubbleChartProps) {
     convertInteger(yAxisTitleMargin),
     convertInteger(xAxisTitleMargin),
   );
-
+  const customLegend = {
+    grid: {
+      top: padding.top,
+      bottom: padding.bottom,
+    },
+    items: legendData.map(name => ({
+      color: colorFn(name, sliceId),
+      icon: {
+        opacity: 1,
+        shape: 'symbol' as const,
+        symbol: 'circle',
+      },
+      interactive: true,
+      name,
+      selected: legendState?.[name] !== false,
+    })),
+    orientation: legendOrientation,
+    showHighlight: true,
+    showSelectors: formData.showSelectorLegend !== false,
+  };
   const xAxisType = logXAxis ? AxisType.Log : AxisType.Value;
   const echartOptions: EChartsCoreOption = {
     series,
@@ -290,7 +309,7 @@ export default function transformProps(chartProps: EchartsBubbleChartProps) {
       ...getLegendProps(
         effectiveLegendType,
         legendOrientation,
-        showLegend,
+        false,
         theme,
         false,
         false,
@@ -336,5 +355,6 @@ export default function transformProps(chartProps: EchartsBubbleChartProps) {
     filterState,
     emitCrossFilters,
     coltypeMapping,
+      customLegend: showLegend ? customLegend : undefined,
   };
 }
