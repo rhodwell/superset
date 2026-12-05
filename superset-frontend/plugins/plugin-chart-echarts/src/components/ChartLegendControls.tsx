@@ -18,6 +18,7 @@
  */
 import { styled } from '@apache-superset/core/theme';
 import { t } from '@apache-superset/core/translation';
+import { Icons } from '@superset-ui/core/components';
 
 const ControlsRow = styled.div<{ overlay?: boolean }>`
   ${({ overlay, theme }) => `
@@ -41,10 +42,18 @@ const ControlButton = styled.button`
     color: ${theme.colorText};
     cursor: pointer;
     font: inherit;
-    padding: 0 ${theme.sizeUnit}px;
+    min-height: ${theme.sizeUnit * 7}px;
+    min-width: ${theme.sizeUnit * 7}px;
+    padding: 0 ${theme.sizeUnit * 2}px;
 
     &:hover {
       color: ${theme.colorPrimary};
+    }
+
+    &[aria-pressed='true'] {
+      background: ${theme.colorPrimary};
+      border-color: ${theme.colorPrimary};
+      color: ${theme.colorTextLightSolid};
     }
   `}
 `;
@@ -110,8 +119,14 @@ export default function ChartLegendControls({
           </>
         )}
         {showHighlight && (
-          <ControlButton type="button" onClick={() => onHighlightToggle?.()}>
-            {highlightMode ? t('Highlighting') : t('Highlight')}
+          <ControlButton
+            type="button"
+            aria-label={t('Highlight')}
+            aria-pressed={highlightMode}
+            title={t('Highlight')}
+            onClick={() => onHighlightToggle?.()}
+          >
+            <Icons.HighlightOutlined iconSize="m" aria-hidden />
           </ControlButton>
         )}
       </ControlsRow>

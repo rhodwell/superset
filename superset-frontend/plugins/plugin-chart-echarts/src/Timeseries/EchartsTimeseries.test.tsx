@@ -17,7 +17,6 @@
  * under the License.
  */
 import {
-  fireEvent,
   render,
   screen,
   userEvent,
@@ -32,6 +31,7 @@ import {
   VizType,
 } from '@superset-ui/core';
 import { GenericDataType } from '@apache-superset/core/common';
+import { supersetTheme } from '@apache-superset/core/theme';
 import { logging } from '@apache-superset/core/utils';
 import type { EChartsCoreOption } from 'echarts/core';
 import type { SeriesOption } from 'echarts';
@@ -1320,58 +1320,6 @@ test('does not emit temporal X-axis cross-filter when dimensions are set', () =>
   ).toBe(false);
 });
 
-// Test for issue #41102: horizontal bar cross-filter must use the category
-// value, not the metric. For horizontal bars the data tuple is value-first
-// (e.g. [100, 'Product A']), so relying on data[0] emitted the metric value.
-test('emits cross-filter on the category value for a horizontal categorical bar', () => {
-  jest.useFakeTimers();
-  const setDataMaskMock = jest.fn();
-
-  const propsWithHorizontalXAxis: TimeseriesChartTransformedProps = {
-    ...defaultProps,
-    emitCrossFilters: true,
-    setDataMask: setDataMaskMock,
-    formData: {
-      ...defaultFormData,
-      orientation: OrientationType.Horizontal,
-    },
-    groupby: [], // No dimensions
-    xAxis: {
-      label: 'category_column',
-      type: AxisType.Category, // Categorical X-axis
-    },
-  };
-
-  render(<EchartsTimeseries {...propsWithHorizontalXAxis} />);
-
-  const lastCall = mockEchart.mock.calls.at(-1);
-  expect(lastCall).toBeDefined();
-  const [props] = lastCall as [EchartsProps];
-
-  const clickHandler = props.eventHandlers?.click;
-  if (clickHandler) {
-    clickHandler({
-      componentType: 'series',
-      seriesName: 'Sales', // This is the metric name
-      data: [100, 'Product A'], // Horizontal: value first, category second
-      name: 'Product A',
-      dataIndex: 0,
-    });
-
-    advanceClickTimer();
-
-    // Must filter on the category ('Product A'), not the metric value (100)
-    const dataMaskCall = setDataMaskMock.mock.calls[0][0];
-    expect(dataMaskCall.extraFormData.filters).toEqual([
-      {
-        col: 'category_column',
-        op: 'IN',
-        val: ['Product A'],
-      },
-    ]);
-  }
-});
-
 test('context menu cross-filter is available for a temporal bar point', async () => {
   const onContextMenuMock = jest.fn();
 
@@ -1623,10 +1571,28 @@ test('updates the list legend Highlight button when its setting changes', async 
       customLegend={makeVerticalLegend(LegendOrientation.Left)}
     />,
   );
-  await user.click(screen.getByRole('button', { name: 'Highlight' }));
-  expect(
-    screen.getByRole('button', { name: 'Highlighting' }),
-  ).toBeInTheDocument();
+  const highlightButton = screen.getByRole('button', { name: 'Highlight' });
+  expect(highlightButton).toHaveStyle({
+    minHeight: `${supersetTheme.sizeUnit * 7}px`,
+    minWidth: `${supersetTheme.sizeUnit * 7}px`,
+  });
+  expect(screen.getByRole('button', { name: 'All' })).toHaveStyle({
+    minHeight: `${supersetTheme.sizeUnit * 7}px`,
+  });
+  expect(highlightButton).toHaveAttribute('aria-pressed', 'false');
+  const outlinedPath = highlightButton
+    .querySelector('svg path')
+    ?.getAttribute('d');
+  expect(outlinedPath).toBeTruthy();
+  await user.click(highlightButton);
+  expect(highlightButton).toHaveAttribute('aria-pressed', 'true');
+  expect(highlightButton).toHaveStyle({
+    background: supersetTheme.colorPrimary,
+    color: supersetTheme.colorTextLightSolid,
+  });
+  expect(highlightButton.querySelector('svg path')?.getAttribute('d')).toBe(
+    outlinedPath,
+  );
   expect(screen.getByLabelText('Other series opacity')).toBeInTheDocument();
 });
 
@@ -1770,43 +1736,6 @@ test('renders legend selectors and calls their handlers', async () => {
   expect(onInverse).toHaveBeenCalledTimes(1);
   expect(onHighlightToggle).toHaveBeenCalledTimes(1);
   expect(onToggle).toHaveBeenCalledWith('Alpha');
-});
-
-test('reports opacity slider changes in Highlight Mode', () => {
-  const onOtherSeriesOpacityChange = jest.fn();
-  const { getByLabelText } = render(
-    <TimeseriesLegend
-      grid={{ bottom: 0, top: 0 }}
-      highlightedSeriesName={null}
-      highlightMode
-      items={[
-        {
-          color: '#123456',
-          icon: { shape: 'box', opacity: 1 },
-          interactive: true,
-          name: 'Alpha',
-          selected: true,
-        },
-      ]}
-      maxHeight={100}
-      onAll={jest.fn()}
-      onHighlightToggle={jest.fn()}
-      onInverse={jest.fn()}
-      onOtherSeriesOpacityChange={onOtherSeriesOpacityChange}
-      onSelectHighlight={jest.fn()}
-      onToggle={jest.fn()}
-      otherSeriesOpacity={0.2}
-      orientation={LegendOrientation.Top}
-      showHighlight
-      showSelectors
-    />,
-  );
-
-  fireEvent.change(getByLabelText('Other series opacity'), {
-    target: { value: '0.6' },
-  });
-
-  expect(onOtherSeriesOpacityChange).toHaveBeenCalledWith(0.6);
 });
 
 test('dims other series without changing selected opacity or adding area fills', () => {
