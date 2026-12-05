@@ -29,6 +29,7 @@ import {
   WithLegend,
   ensureIsArray,
   createTimeRangeFromGranularity,
+  VizType,
 } from '@superset-ui/core';
 import { styled, useTheme } from '@apache-superset/core/theme';
 import { GenericDataType } from '@apache-superset/core/common';
@@ -190,8 +191,10 @@ export default function EchartsTimeseries({
       : DEFAULT_HIGHLIGHT_FORM_DATA.highlightOpacity;
 
   const showHighlight =
-    showHighlightLegend ||
-    (deselectedSeries.length > 0 && deselectedOpacity !== 1);
+    (formData.vizType === VizType.Line ||
+      formData.vizType === VizType.Scatter) &&
+    (showHighlightLegend ||
+      (deselectedSeries.length > 0 && deselectedOpacity !== 1));
 
   const {
     highlightMode: rawHighlightMode,
@@ -1043,6 +1046,8 @@ export default function EchartsTimeseries({
               onToggle={name =>
                 dispatchLegendAction({ name, type: 'legendToggleSelect' })
               }
+              showHighlight={showHighlight}
+              showOpacityControl={showHighlightLegend}
             />
           )}
           renderChart={({ height: chartHeight, width: chartWidth }) =>

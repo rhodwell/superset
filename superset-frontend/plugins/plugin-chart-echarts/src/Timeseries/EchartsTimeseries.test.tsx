@@ -29,6 +29,7 @@ import {
   createTimeRangeFromGranularity,
   DTTM_ALIAS,
   TimeGranularity,
+  VizType,
 } from '@superset-ui/core';
 import { GenericDataType } from '@apache-superset/core/common';
 import { logging } from '@apache-superset/core/utils';
@@ -1592,6 +1593,82 @@ const makeVerticalLegend = (orientation: LegendOrientation) =>
     showHighlight: true,
     showSelectors: true,
   }) as never;
+
+test('updates the list legend Highlight button when its setting changes', async () => {
+  const user = userEvent.setup();
+  const { rerender } = render(
+    <EchartsTimeseries
+      {...defaultProps}
+      formData={{
+        ...defaultFormData,
+        vizType: VizType.Line,
+        showHighlightLegend: false,
+      }}
+      customLegend={makeVerticalLegend(LegendOrientation.Left)}
+    />,
+  );
+
+  expect(
+    screen.queryByRole('button', { name: 'Highlight' }),
+  ).not.toBeInTheDocument();
+
+  rerender(
+    <EchartsTimeseries
+      {...defaultProps}
+      formData={{
+        ...defaultFormData,
+        vizType: VizType.Line,
+        showHighlightLegend: true,
+      }}
+      customLegend={makeVerticalLegend(LegendOrientation.Left)}
+    />,
+  );
+  await user.click(screen.getByRole('button', { name: 'Highlight' }));
+  expect(
+    screen.getByRole('button', { name: 'Highlighting' }),
+  ).toBeInTheDocument();
+  expect(screen.getByLabelText('Other series opacity')).toBeInTheDocument();
+});
+
+test.each([
+  [VizType.Line, true],
+  [VizType.Scatter, true],
+  [VizType.Bar, false],
+  [VizType.Area, false],
+  [VizType.Step, false],
+  [VizType.SmoothLine, false],
+  [VizType.Timeseries, false],
+])(
+  'limits Highlight controls for %s to supported charts',
+  (vizType, visible) => {
+    const formData = {
+      ...defaultFormData,
+      vizType,
+      showHighlightLegend: true,
+      showLegend: true,
+      legendType: LegendType.Scroll,
+      highlightDeselectedSeries: ['Alpha'],
+      highlightOpacity: 0.2,
+    };
+    const { rerender } = render(
+      <EchartsTimeseries
+        {...defaultProps}
+        formData={formData}
+        customLegend={makeVerticalLegend(LegendOrientation.Left)}
+      />,
+    );
+    expect(Boolean(screen.queryByRole('button', { name: 'Highlight' }))).toBe(
+      visible,
+    );
+    expect(screen.getByRole('button', { name: 'All' })).toBeInTheDocument();
+
+    rerender(<EchartsTimeseries {...defaultProps} formData={formData} />);
+    expect(Boolean(screen.queryByRole('button', { name: 'Highlight' }))).toBe(
+      visible,
+    );
+    expect(screen.getByRole('button', { name: 'All' })).toBeInTheDocument();
+  },
+);
 
 test.each([LegendOrientation.Left, LegendOrientation.Right])(
   'bounds a %s custom legend by chart width and the full chart body height',
